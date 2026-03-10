@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>极简和风·时光钟表</title>
+    <style>
+        /* --- 样式部分 --- */
+        :root {
+            --paper-bg: #fdfcf8; /* 纸张色 */
+            --ink-black: #2c3e50; /* 墨黑色 */
+            --accent-red: #d63031; /* 朱砂红 */
+            --subtle-gray: #95a5a6;
+            --glass-bg: rgba(255, 255, 255, 0.6);
+        }
+
+        body {
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            background-color: #f0ede5; /* 环境背景 */
+            font-family: "Microsoft YaHei", "SimSun", serif;
+            color: var(--ink-black);
+        }
+
+        .main-card {
+            background: var(--paper-bg);
+            padding: 40px;
+            border-radius: 2px; /* 模拟硬卡纸 */
+            box-shadow: 20px 20px 60px #d1cfc9, -20px -20px 60px #ffffff;
+            display: flex;
+            flex-direction: row;
+            gap: 50px;
+            align-items: center;
+        }
+
+        /* 响应式：小屏幕变垂直布局 */
+        @media (max-width: 768px) {
+            .main-card { flex-direction: column; padding: 20px; }
+        }
+
+        /* --- 极简钟表 --- */
+        .clock-box {
+            position: relative;
+            width: 260px;
+            height: 260px;
+            border: 1px solid rgba(0,0,0,0.05);
+            border-radius: 50%;
+        }
+
+        .clock-face::after { /* 中心原点 */
+            content: '';
+            position: absolute;
+            width: 6px;
+            height: 6px;
+            background: var(--ink-black);
+            border-radius: 50%;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 10;
+        }
+
+        .hand {
+            position: absolute;
+            bottom: 50%;
+            left: 50%;
+            transform-origin: bottom;
+            transform: translateX(-50%);
+            transition: transform 0.5s cubic-bezier(0.4, 2.3, 0.3, 1);
+        }
+
+        .h-hand { width: 4px; height: 60px; background: var(--ink-black); border-radius: 2px; }
+        .m-hand { width: 2px; height: 90px; background: var(--ink-black); }
+        .s-hand { width: 1px; height: 100px; background: var(--accent-red); }
+
+        /* 钟表刻度 */
+        .mark {
+            position: absolute;
+            width: 100%; height: 100%;
+            text-align: center;
+            padding: 5px;
+            box-sizing: border-box;
+            font-weight: 300;
+            color: var(--subtle-gray);
+        }
+
+        /* --- 艺术日历 --- */
+        .calendar-box {
+            width: 300px;
+        }
+
+        .cal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .month-title {
+            font-size: 1.5rem;
+            font-weight: bold;
+            letter-spacing: 3px;
+            border-bottom: 2px solid var(--accent-red);
+        }
+
+        .nav-btn {
+            background: none;
+            border: 1px solid #ddd;
+            cursor: pointer;
+            padding: 5px 10px;
+            color: var(--subtle-gray);
+        }
+
+        .nav-btn:hover { background: #fdfcf8; color: var(--accent-red); }
+
+        .weekdays {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            font-size: 0.8rem;
+            margin-bottom: 10px;
+            color: var(--subtle-gray);
+        }
+
+        .days-grid {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            gap: 2px;
+        }
+
+        .day-cell {
+            aspect-ratio: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.9rem;
+            cursor: default;
+        }
+
+        .today-circle {
+            background: var(--accent-red);
+            color: white;
+            border-radius: 50%;
+            width: 30px; height: 30px;
+            display: flex;
+            align-items: center; justify-content: center;
+            box-shadow: 0 4px 10px rgba(214, 48, 49, 0.3);
+        }
+
+        .empty-cell { opacity: 0.2; }
+    </style>
+</head>
+<body>
+
+    <div class="main-card">
+        <div class="clock-box">
+            <div id="marks"></div> <div class="hand h-hand" id="hour"></div>
+            <div class="hand m-hand" id="min"></div>
+            <div class="hand s-hand" id="sec"></div>
+            <div class="clock-face"></div>
+        </div>
+
+        <div class="calendar-box">
+            <div class="cal-header">
+                <button class="nav-btn" onclick="changeMonth(-1)">上月</button>
+                <div class="month-title" id="calTitle">2026 / 03</div>
+                <button class="nav-btn" onclick="changeMonth(1)">下月</button>
+            </div>
+            <div class="weekdays">
+                <div>日</div><div>一</div><div>二</div><div>三</div><div>四</div><div>五</div><div>六</div>
+            </div>
+            <div class="days-grid" id="daysGrid"></div>
+        </div>
+    </div>
+
+    <script>
+        // --- 钟表逻辑 ---
+        function initClock() {
+            const marksBox = document.getElementById('marks');
+            // 生成 12, 3, 6, 9 四个主刻度
+            for (let i = 1; i <= 12; i++) {
+                if (i % 3 === 0) {
+                    const el = document.createElement('div');
+                    el.className = 'mark';
+                    el.style.transform = `rotate(${i * 30}deg)`;
+                    el.innerHTML = `<span style="display:inline-block; transform:rotate(-${i*30}deg)">${i}</span>`;
+                    marksBox.appendChild(el);
+                }
+            }
+        }
+
+        function updateClock() {
+            const now = new Date();
+            const s = now.getSeconds();
+            const m = now.getMinutes();
+            const h = now.getHours();
+
+            document.getElementById('sec').style.transform = `translateX(-50%) rotate(${s * 6}deg)`;
+            document.getElementById('min').style.transform = `translateX(-50%) rotate(${m * 6 + s * 0.1}deg)`;
+            document.getElementById('hour').style.transform = `translateX(-50%) rotate(${(h % 12) * 30 + m * 0.5}deg)`;
+        }
+
+        // --- 日历逻辑 ---
+        let viewDate = new Date();
+
+        function renderCalendar() {
+            const grid = document.getElementById('daysGrid');
+            const title = document.getElementById('calTitle');
+            grid.innerHTML = '';
+
+            const year = viewDate.getFullYear();
+            const month = viewDate.getMonth();
+            title.innerText = `${year} / ${(month + 1).toString().padStart(2, '0')}`;
+
+            const firstDay = new Date(year, month, 1).getDay();
+            const lastDate = new Date(year, month + 1, 0).getDate();
+            const today = new Date();
+
+            // 填充空白
+            for (let i = 0; i < firstDay; i++) {
+                grid.innerHTML += `<div class="day-cell"></div>`;
+            }
+
+            // 填充日期
+            for (let d = 1; d <= lastDate; d++) {
+                const isToday = d === today.getDate() && month === today.getMonth() && year === today.getFullYear();
+                const content = isToday ? `<div class="today-circle">${d}</div>` : d;
+                grid.innerHTML += `<div class="day-cell">${content}</div>`;
+            }
+        }
+
+        function changeMonth(step) {
+            viewDate.setMonth(viewDate.getMonth() + step);
+            renderCalendar();
+        }
+
+        // 初始化
+        initClock();
+        setInterval(updateClock, 1000);
+        updateClock();
+        renderCalendar();
+    </script>
+</body>
+</html>
